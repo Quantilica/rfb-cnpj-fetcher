@@ -32,6 +32,13 @@ from .lake_fixtures import (  # noqa: E402
 )
 
 
+def _unico(achados) -> Path:
+    """O único caminho de `achados`; falha se houver zero ou mais de um."""
+    lista = sorted(achados)
+    assert len(lista) == 1, lista
+    return lista[0]
+
+
 @pytest.fixture(scope="session")
 def src_antigo(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """O conversor REAL de antes do agrupamento, extraído do commit pelo git."""
@@ -609,7 +616,7 @@ def test_pasta_de_extracao_tem_o_prefixo_e_o_dono_do_analytics(
 
     def espiar(self, path, names):
         saida = original(self, path, names)
-        pasta = next(self.base.glob("lake-work-*"))
+        pasta = _unico(self.base.glob("lake-work-*"))
         vistas.append(json.loads((pasta / "owner.json").read_text()))
         return saida
 
