@@ -87,6 +87,41 @@ _GROUP_PATTERNS: dict[str, re.Pattern[str]] = {
 }
 
 
+# Quantos arquivos cada grupo publica por competência, conferidos contra os padrões
+# de nome acima (um teste confirma): nome canônico e número de partes. Os grupos
+# grandes são divididos em 10 partes (``Empresas0`` a ``Empresas9``); os demais são
+# um arquivo só (partes=None).
+_ARQUIVOS_POR_GRUPO: dict[str, tuple[str, int | None]] = {
+    "empresas": ("Empresas", 10),
+    "estabelecimentos": ("Estabelecimentos", 10),
+    "socios": ("Socios", 10),
+    "simples": ("Simples", None),
+    "cnaes": ("Cnaes", None),
+    "naturezas": ("Naturezas", None),
+    "qualificacoes": ("Qualificacoes", None),
+    "municipios": ("Municipios", None),
+    "paises": ("Paises", None),
+    "motivos": ("Motivos", None),
+}
+
+#: Arquivos esperados por grupo numa competência completa (nome canônico).
+EXPECTED_FILES: dict[str, tuple[str, ...]] = {
+    group: (
+        tuple(f"{base}{i}.zip" for i in range(parts))
+        if parts is not None
+        else (f"{base}.zip",)
+    )
+    for group, (base, parts) in _ARQUIVOS_POR_GRUPO.items()
+}
+
+#: Total de arquivos de uma competência completa (30 partes + 7 arquivos únicos).
+EXPECTED_FILE_COUNT = 37
+
+#: Quantas competências, da mais recente para trás, a descoberta olha à procura de
+#: uma completa quando a mais recente está vazia.
+MAX_COMPETENCIAS_OLHADAS = 3
+
+
 class FileEntry(TypedDict):
     """One downloadable ZIP file within a competência."""
 
@@ -349,10 +384,81 @@ def latest_competencia() -> str:
     return comps[0]
 
 
+def missing_files(entries: list[FileEntry]) -> list[str]:
+    """Nomes canônicos esperados que ``entries`` não traz (vazio se completa)."""
+    present = {e["filename"].lower() for e in entries}
+    return [
+        name
+        for names in EXPECTED_FILES.values()
+        for name in names
+        if name.lower() not in present
+    ]
+
+
+def _describe_missing(missing: list[str]) -> str:
+    return f"{len(missing)} de {EXPECTED_FILE_COUNT} faltam: {', '.join(missing)}"
+
+
 @functools.lru_cache
 def _get_latest_entries() -> list[FileEntry]:
-    comp = latest_competencia()
-    return list_files(comp, groups=list(GROUPS.keys()))
+    """Arquivos da competência mais recente, conferida contra os 37 esperados.
+
+    - Completa: devolve.
+    - Incompleta mas com arquivos (publicação em andamento ou nome que mudou):
+      devolve o que há, com WARNING dizendo o que falta.
+    - Vazia (pasta nova ainda sem arquivos, ou nomes que nenhum padrão reconhece):
+      WARNING e recua para a competência anterior, até ``MAX_COMPETENCIAS_OLHADAS``,
+      à procura de uma completa (na falta de completa, a primeira com arquivos).
+      Nenhuma com arquivos é erro (``RuntimeError``), nunca lista vazia.
+    """
+    comps = list_competencias()
+    if not comps:
+        raise RuntimeError("No competências found at the RFB portal.")
+    latest = comps[0]
+    partial: tuple[str, list[FileEntry]] | None = None
+    for comp in comps[:MAX_COMPETENCIAS_OLHADAS]:
+        entries = list_files(comp, groups=list(GROUPS.keys()))
+        missing = missing_files(entries)
+        if not missing:
+            if comp != latest:
+                logger.warning(
+                    "Competência mais recente (%s) sem arquivo reconhecido; usando "
+                    "a anterior completa (%s).",
+                    latest,
+                    comp,
+                )
+            return entries
+        if entries:
+            logger.warning(
+                "Competência %s incompleta (%s)",
+                comp,
+                _describe_missing(missing),
+            )
+            if partial is None:
+                partial = (comp, entries)
+            if comp == latest:
+                # Publicação em andamento: baixa o que já há, sem recuar.
+                return entries
+        else:
+            logger.warning(
+                "Competência %s sem nenhum arquivo reconhecido (%s); tentando a "
+                "anterior.",
+                comp,
+                _describe_missing(missing),
+            )
+    if partial is not None:
+        logger.warning(
+            "Nenhuma competência completa nas %d mais recentes; usando a %s, "
+            "incompleta.",
+            MAX_COMPETENCIAS_OLHADAS,
+            partial[0],
+        )
+        return partial[1]
+    raise RuntimeError(
+        f"Nenhuma das {min(len(comps), MAX_COMPETENCIAS_OLHADAS)} competências mais "
+        f"recentes ({', '.join(comps[:MAX_COMPETENCIAS_OLHADAS])}) tem arquivo "
+        "reconhecido na fonte."
+    )
 
 
 def list_datasets(group: str | None = None) -> list[dict[str, Any]]:

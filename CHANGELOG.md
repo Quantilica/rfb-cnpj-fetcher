@@ -7,8 +7,15 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+- `catalog`: `EXPECTED_FILES` (os arquivos canônicos esperados por grupo), `EXPECTED_FILE_COUNT` (37, conferido por teste contra os padrões de nome), `MAX_COMPETENCIAS_OLHADAS` (3) e `missing_files(entradas)`.
+
 ### Alterado
 - CI e infraestrutura alinhados ao template (fetcher-template v0.2.1).
+
+### Corrigido
+- `catalog`: a competência mais recente passa a ser conferida contra os 37 arquivos esperados. Antes só `comps[0]` era olhada: uma pasta nova ainda vazia (ou com nomes que nenhum padrão reconhece) dava 0 arquivos com saída 0, e uma publicação parcial dava poucos arquivos sem nenhum aviso. Agora: competência incompleta baixa o que há e avisa em WARNING o que falta (contagem e nomes); competência vazia avisa e recua para a anterior completa, até `MAX_COMPETENCIAS_OLHADAS` competências (registrando qual usou; sem nenhuma completa, usa a primeira com arquivos); nenhuma com arquivo é `RuntimeError`, não lista vazia.
+- `storage`: a docstring do módulo descrevia um layout antigo (`<raiz>/<competência>/<grupo>/<Nome>@AAAAMMDD.zip`); o real é `<raiz>/<grupo>/<slug>_<competência>@AAAAMMDD.zip`. O README também.
 
 ## [0.8.0] - 2026-11-16
 ### Alterado

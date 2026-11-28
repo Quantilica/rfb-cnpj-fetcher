@@ -87,23 +87,36 @@ layout, data inválida ou capital não numérico levantam `ValueError`.
 | `paises` | Tabela de países |
 | `motivos` | Tabela de motivos de situação cadastral |
 
+## Competência mais recente e completude
+
+A descoberta olha a competência (`AAAA-MM`) mais recente da fonte e a confere contra os
+37 arquivos que cada competência traz (`Empresas0` a `Empresas9`, `Estabelecimentos0` a
+`9`, `Socios0` a `9`, e `Simples`, `Cnaes`, `Naturezas`, `Qualificacoes`, `Municipios`,
+`Paises` e `Motivos`):
+
+- **Completa**: segue normalmente.
+- **Incompleta** (publicação em andamento, ou um arquivo com nome novo que nenhum padrão
+  reconhece): baixa o que há e avisa em WARNING quais dos 37 faltam.
+- **Vazia** (pasta nova ainda sem arquivos): avisa em WARNING e recua para a competência
+  anterior completa (até três competências), em vez de entregar 0 arquivos com saída 0. Se
+  nenhuma delas tem arquivo, o comando falha com erro.
+
 ## Estrutura de saída
 
 ```
 /data/rfb-cnpj/
-└── 2025-07/
-    ├── empresas/
-    │   ├── Empresas0@20250710.zip
-    │   └── Empresas0@20250710.zip.manifest.json
-    ├── estabelecimentos/
-    │   └── Estabelecimentos0@20250710.zip
-    ├── socios/
-    │   └── Socios0@20250710.zip
-    └── simples/
-        └── Simples@20250710.zip
+├── empresas/
+│   ├── empresas_0_2025-07@20250710.zip
+│   └── empresas_0_2025-07@20250710.zip.manifest.json
+├── estabelecimentos/
+│   └── estabelecimentos_0_2025-07@20250710.zip
+├── socios/
+│   └── socios_0_2025-07@20250710.zip
+└── simples/
+    └── simples_2025-07@20250710.zip
 ```
 
-Cada arquivo `.zip` é acompanhado de um manifesto JSON com checksum SHA-256,
+A competência vai no nome do arquivo, não numa pasta. Cada arquivo `.zip` é acompanhado de um manifesto JSON com checksum SHA-256,
 URL de origem, produtor e timestamp de download.
 
 ## Documentação dos dados

@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from rfb_cnpj_fetcher import catalog
 from rfb_cnpj_fetcher.catalog import (
     DAV_FILES_BASE_URL,
     DEFAULT_SHARE_TOKEN,
@@ -410,3 +411,116 @@ def test_list_files_prefers_repaired_file_with_ticket_suffix():
     soc7 = next(e for e in entries if e["filename"] == "Socios7.zip")
     assert "Socios7-RF0819000032530.zip" in soc7["url"]
     assert soc7["group"] == "socios"
+
+
+# --- Completude da competência mais recente ---------------------------------
+
+
+def _entries(competencia: str, names: list[str]) -> list[catalog.FileEntry]:
+    out = []
+    for name in names:
+        group = next(g for g, pat in catalog._GROUP_PATTERNS.items() if pat.match(name))
+        out.append(
+            catalog.FileEntry(
+                group=group,
+                filename=name,
+                url=f"https://x/{competencia}/{name}",
+                competencia=competencia,
+            )
+        )
+    return out
+
+
+def _todos() -> list[str]:
+    return [n for names in catalog.EXPECTED_FILES.values() for n in names]
+
+
+@pytest.fixture
+def fonte(monkeypatch: pytest.MonkeyPatch):
+    """Fonte simulada: ``{competência: [nomes]}``; sem rede."""
+    comps: dict[str, list[str]] = {}
+    monkeypatch.setattr(
+        catalog, "list_competencias", lambda: sorted(comps, reverse=True)
+    )
+    monkeypatch.setattr(
+        catalog,
+        "list_files",
+        lambda competencia, groups=None: _entries(competencia, comps[competencia]),
+    )
+    catalog._get_latest_entries.cache_clear()
+    yield comps
+    catalog._get_latest_entries.cache_clear()
+
+
+def test_arquivos_esperados_sao_37_e_casam_os_padroes() -> None:
+    assert catalog.EXPECTED_FILE_COUNT == 37
+    assert len(_todos()) == catalog.EXPECTED_FILE_COUNT
+    assert set(catalog.EXPECTED_FILES) == set(catalog.GROUPS)
+    for group, names in catalog.EXPECTED_FILES.items():
+        assert all(catalog._GROUP_PATTERNS[group].match(n) for n in names)
+    assert "Socios9.zip" in catalog.EXPECTED_FILES["socios"]
+    assert catalog.EXPECTED_FILES["simples"] == ("Simples.zip",)
+
+
+def test_missing_files_diz_o_que_falta() -> None:
+    entries = _entries("2026-11", [n for n in _todos() if n != "Socios3.zip"])
+    assert catalog.missing_files(entries) == ["Socios3.zip"]
+    assert catalog.missing_files(_entries("2026-11", _todos())) == []
+    assert len(catalog.missing_files([])) == 37
+
+
+def test_competencia_completa_nao_avisa(fonte, caplog) -> None:
+    fonte["2026-11"] = _todos()
+    fonte["2026-10"] = _todos()
+    with caplog.at_level(logging.WARNING):
+        datasets = catalog.list_datasets()
+    assert len(datasets) == 37
+    assert {d["competencia"] for d in datasets} == {"2026-11"}
+    assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
+
+
+def test_competencia_vazia_recua_para_a_anterior_completa(fonte, caplog) -> None:
+    fonte["2026-11"] = []
+    fonte["2026-10"] = _todos()
+    with caplog.at_level(logging.WARNING):
+        datasets = catalog.list_datasets()
+    assert len(datasets) == 37
+    assert {(d["year"], d["month"]) for d in datasets} == {(2026, 10)}
+    msgs = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
+    assert any("2026-11" in m and "sem nenhum arquivo" in m for m in msgs)
+    assert any("usando a anterior completa (2026-10)" in m for m in msgs)
+
+
+def test_competencia_incompleta_avisa_o_que_falta_e_entrega_o_que_ha(
+    fonte, caplog
+) -> None:
+    fonte["2026-11"] = [n for n in _todos() if not n.startswith("Estabelecimentos")]
+    fonte["2026-10"] = _todos()
+    with caplog.at_level(logging.WARNING):
+        datasets = catalog.list_datasets()
+    assert len(datasets) == 27
+    assert {d["competencia"] for d in datasets} == {"2026-11"}
+    (aviso,) = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
+    assert "2026-11 incompleta" in aviso and "10 de 37 faltam" in aviso
+    assert "Estabelecimentos0.zip" in aviso and "Estabelecimentos9.zip" in aviso
+
+
+def test_recua_ate_achar_completa_e_cai_na_parcial_se_nao_houver(fonte, caplog) -> None:
+    fonte["2026-11"] = []
+    fonte["2026-10"] = []
+    fonte["2026-09"] = _todos()
+    assert len(catalog.list_datasets()) == 37
+    catalog._get_latest_entries.cache_clear()
+    fonte["2026-09"] = ["Simples.zip"]
+    with caplog.at_level(logging.WARNING):
+        datasets = catalog.list_datasets()
+    assert [d["filename"] for d in datasets] == ["Simples.zip"]
+    msgs = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
+    assert any("Nenhuma competência completa" in m and "2026-09" in m for m in msgs)
+
+
+def test_nenhuma_competencia_com_arquivo_e_erro_nao_lista_vazia(fonte) -> None:
+    for comp in ("2026-11", "2026-10", "2026-09", "2026-08"):
+        fonte[comp] = []
+    with pytest.raises(RuntimeError, match="2026-11, 2026-10, 2026-09"):
+        catalog.list_datasets()

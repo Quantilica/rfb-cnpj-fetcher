@@ -1,11 +1,15 @@
 """Local path management for rfb-cnpj-fetcher.
 
-Files are stored as:
-    <root>/<competencia>/<group>/<basename>@<YYYYMMDD>.zip
+Files are stored as (a competência vai no nome do arquivo, não numa pasta):
+    <root>/<group>/<slug>_<competencia>@<YYYYMMDD>.zip
+
+``slug`` é o nome canônico do ZIP em minúsculas, com ``_`` entre as letras e o
+número da parte (``Empresas0`` vira ``empresas_0``); ``@<YYYYMMDD>`` é a data de
+modificação remota (a de download, sem ela).
 
 Examples:
-    /data/rfb-cnpj/2025-07/empresas/Empresas0@20250710.zip
-    /data/rfb-cnpj/2025-07/simples/Simples@20250710.zip
+    /data/rfb-cnpj/empresas/empresas_0_2025-07@20250710.zip
+    /data/rfb-cnpj/simples/simples_2025-07@20250710.zip
 """
 
 from __future__ import annotations
