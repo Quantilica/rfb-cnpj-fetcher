@@ -8,19 +8,23 @@ Para acessar a documentação completa do ecossistema, incluindo este pacote, vi
 ## Instalação
 
 ```bash
-# Via índice Quantilica
-pip install rfb-cnpj-fetcher --extra-index-url https://quantilica.github.io/quantilica-index/simple/
-
-# Ou via quantilica-cli
+# Via CLI unificada (recomendado)
 quantilica install rfb-cnpj
+quantilica install rfb-cnpj --extra analysis
+
+# Ou como biblioteca no seu projeto
+uv add rfb-cnpj-fetcher --index https://index.quantilica.com/simple/
+uv add 'rfb-cnpj-fetcher[analysis]' --index https://index.quantilica.com/simple/
 ```
+
+**Requisitos:** Python 3.12+
 
 ## Uso
 
 ### CLI standalone
 
 ```bash
-# Listar competências disponíveis
+# Listar arquivos da competência vigente por grupo
 rfb-cnpj-fetcher list
 
 # Baixar competência mais recente (todos os grupos)
@@ -29,14 +33,9 @@ rfb-cnpj-fetcher sync
 # Baixar grupos específicos da competência mais recente
 rfb-cnpj-fetcher sync empresas socios simples
 
-# Baixar competência específica
-rfb-cnpj-fetcher sync --competencia 2025-07
-
-# Listar arquivos sem baixar (dry-run)
+# Verificar o plano de download ou simular sem baixar
+rfb-cnpj-fetcher check
 rfb-cnpj-fetcher sync --dry-run
-
-# Histórico completo
-rfb-cnpj-fetcher sync --all
 
 # Saída customizada
 rfb-cnpj-fetcher sync -o /mnt/dados/rfb-cnpj
@@ -46,8 +45,9 @@ rfb-cnpj-fetcher sync -o /mnt/dados/rfb-cnpj
 
 ```bash
 quantilica rfb-cnpj list
+quantilica rfb-cnpj check
 quantilica rfb-cnpj sync
-quantilica rfb-cnpj sync empresas socios --competencia 2025-07
+quantilica rfb-cnpj sync empresas socios --workers 8
 quantilica rfb-cnpj sync --dry-run simples cnaes
 ```
 
@@ -62,7 +62,7 @@ from pathlib import Path
 
 from rfb_cnpj_fetcher.reader import read_file, write_parquet
 
-path = Path("/data/rfb-cnpj/2026-10/empresas/Empresas0@20261012.zip")
+path = Path("/data/rfb-cnpj/empresas/empresas_0_2026-10@20261012.zip")
 df = read_file(path)  # grupo inferido da pasta; ou read_file(path, "empresas")
 write_parquet(df, Path("empresas0.parquet"), source_path=path)
 ```
