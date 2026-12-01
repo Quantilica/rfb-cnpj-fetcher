@@ -5,6 +5,12 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Alterado
+
+- O mínimo do `quantilica-analytics` (extra `analysis`) passa a 0.16.0. A conversão **não** usa `LakeWriter.session()`: por competência são poucos grupos (um por dataset), e os que pesam (`empresas`, `estabelecimentos`, `socios`, `simples`) levam minutos cada, então os 10 a 35 ms de abrir uma conexão DuckDB por grupo não aparecem no tempo total. Manter a conexão aberta entre grupos também reteria o buffer pool do DuckDB enquanto o ZIP seguinte é extraído. Sem mudança de comportamento.
+
 ## [0.9.0] - 2026-11-28
 
 ### Adicionado
