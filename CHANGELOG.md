@@ -7,6 +7,9 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Corrigido
+- Pisos das dependências do extra `analysis`: `polars>=1.34.0` (com versões anteriores a leitura não recusa capital social inválido) e `duckdb>=1.4.2` (primeira com roda para o Python 3.14). A suíte passa na resolução mínima nos Pythons 3.12 e 3.14.
+
 ### Adicionado
 - `LakeConverter.inventory(input_dir)`: para cada ZIP do bruto, o dataset que ele alimenta (`quantilica.core.lake.Planned`). Segue a mesma escolha do `convert`: por dataset, mês e parte, o vencedor espera um Parquet e as outras cópias saem do cálculo de cobertura, como `gemeo` (o mesmo ZIP sob o outro layout do bruto, ou uma cópia) ou `superado` (carimbo `@AAAAMMDD` mais antigo). Um ZIP cuja competência não se infere entra sem motivo (lacuna de cobertura); arquivo que não é de nenhum dataset não entra. Sem isso a auditoria do lake tratava os 37 ZIPs de uma competência presente nos dois layouts como arquivos sem Parquet.
 
