@@ -38,7 +38,7 @@ rfb-cnpj-fetcher check
 rfb-cnpj-fetcher sync --dry-run
 
 # Saída customizada
-rfb-cnpj-fetcher sync -o /mnt/dados/rfb-cnpj
+rfb-cnpj-fetcher sync -o ./dados/rfb-cnpj
 ```
 
 ### Via quantilica-cli
