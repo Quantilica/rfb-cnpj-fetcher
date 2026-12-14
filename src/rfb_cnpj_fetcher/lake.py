@@ -45,6 +45,7 @@ try:
     from quantilica.core.files import sha256_file
     from quantilica.core.lake import (
         DatasetDescriptor,
+        Planned,
         file_key,
         partition_dir,
         partition_types_for,
@@ -293,13 +294,14 @@ _STAMP_IN_NAME = re.compile(r"@(?P<stamp>[0-9T]+)")
 def member_identity(group: str, path: Path) -> tuple[int | None, str, str]:
     """``(part number, variant, canonical member key)`` of a raw ZIP.
 
-    The two raw layouts name the same ZIP differently (``2026-10/empresas/
-    Empresas0@...zip`` and ``empresas/empresas_0_2026-10@...zip``); both are part 0
-    of ``empresas``. A correction file (``Estabelecimentos6-RF0819...zip``) has
-    the same part and a *variant* (``RF0819...``), so it is kept as another member
-    and never replaces the original, whose rows it may not repeat. The canonical
-    key is the current layout's name (``Empresas0``, ``Estabelecimentos6-RF...``,
-    ``Simples``), stable whichever layout the file came from.
+    The two raw layouts name the same ZIP differently (the old one,
+    ``2026-10/empresas/Empresas0@...zip``, and the new one,
+    ``empresas/empresas_0_2026-10@...zip``); both are part 0 of ``empresas``. A
+    correction file (``Estabelecimentos6-RF0819...zip``) has the same part and a
+    *variant* (``RF0819...``), so it is kept as another member and never replaces
+    the original, whose rows it may not repeat. The canonical key is the ZIP's
+    own name (``Empresas0``, ``Estabelecimentos6-RF...``, ``Simples``), the one
+    ``_origem`` has always carried, stable whichever layout the file came from.
     """
     key = _COMPETENCIA_IN_KEY.sub("", file_key(path))
     match = _PART.match(key)
@@ -316,32 +318,60 @@ def member_identity(group: str, path: Path) -> tuple[int | None, str, str]:
     return number, variant, canonical
 
 
+def _rank(path: Path) -> tuple[str, bool, str]:
+    """Sort key of a raw ZIP among the ones that hold the same member.
+
+    The newest ``@date`` stamp comes first; on a tie, the new layout (a name that
+    carries the competence, ``empresas_0_2026-10@...``) beats the old one
+    (``2026-10/empresas/Empresas0@...``); then the last path.
+    """
+    stamp = _STAMP_IN_NAME.search(path.name)
+    return (
+        stamp["stamp"] if stamp else "",
+        bool(_COMPETENCIA_IN_KEY.search(file_key(path))),
+        str(path),
+    )
+
+
+def _by_member(group: str, paths: list[Path]) -> dict[str, list[Path]]:
+    """The raw ZIPs of the group, by canonical member key, best first."""
+    members: dict[str, list[Path]] = defaultdict(list)
+    for path in sorted(paths):
+        members[member_identity(group, path)[2]].append(path)
+    return {
+        canonical: sorted(found, key=_rank, reverse=True)
+        for canonical, found in sorted(members.items())
+    }
+
+
 def select_members(group: str, paths: list[Path]) -> list[tuple[Path, str]]:
     """One raw ZIP per ``(part, variant)``: ``[(path, canonical key)]``.
 
     The same ZIP can be in the input twice (both raw layouts, several ``@date``
-    versions). The newest ``@date`` stamp wins; on a tie, the current layout (a
-    name with no ``_AAAA-MM`` competence), then the last path. A group whose
-    chosen ZIPs have different stamps (parts of different harvests) is logged.
+    versions). The newest ``@date`` stamp wins; on a tie, the new layout (a name
+    with the competence, ``empresas_0_2026-10@...``), then the last path. A group
+    whose chosen ZIPs have different stamps (parts of different harvests) is
+    logged.
     """
-    best: dict[str, tuple[tuple, Path]] = {}
-    for path in sorted(paths):
-        _, _, canonical = member_identity(group, path)
-        stamp = _STAMP_IN_NAME.search(path.name)
-        rank = (
-            stamp["stamp"] if stamp else "",
-            not _COMPETENCIA_IN_KEY.search(file_key(path)),
-            str(path),
-        )
-        if canonical not in best or rank > best[canonical][0]:
-            best[canonical] = (rank, path)
-    chosen = [(entry[1], canonical) for canonical, entry in sorted(best.items())]
-    stamps = {entry[0][0] for entry in best.values() if entry[0][0]}
+    best = _by_member(group, paths)
+    chosen = [(found[0], canonical) for canonical, found in best.items()]
+    stamps = {s for s in (_rank(path)[0] for path, _ in chosen) if s}
     if len(stamps) > 1:
         logger.warning(
             "%s: parts from different harvests (stamps %s)", group, sorted(stamps)
         )
     return chosen
+
+
+def _loser_reason(winner: Path, loser: Path) -> str:
+    """Why ``loser`` is not converted: ``gemeo`` (the same ZIP, so the same bytes,
+    under the other layout or a copy) or ``superado`` (an older harvest)."""
+    if _rank(winner)[0] == _rank(loser)[0]:
+        return "gemeo"
+    sha_winner, sha_loser = known_sha256(winner), known_sha256(loser)
+    if sha_winner is not None and sha_winner == sha_loser:
+        return "gemeo"
+    return "superado"
 
 
 def known_sha256(path: Path) -> str | None:
@@ -370,18 +400,75 @@ def known_sha256(path: Path) -> str | None:
     return sha
 
 
-def _published_members(
+def _published_footer(
     writer: LakeWriter, group_key: str, partitions: dict[str, Any]
-) -> set[str] | None:
-    """Keys of the members in the footer of the month's published file, if any."""
+) -> dict[str, Any] | None:
+    """``quantilica.members`` of the month's published file (key -> entry), if any."""
     path = partition_dir(writer.dataset_dir, partitions) / f"{group_key}.parquet"
     if not path.is_file():
         return None
     try:
         footer = pq.ParquetFile(path).metadata.metadata or {}
-        return set(json.loads(footer[META_MEMBERS.encode()]))
+        entries = json.loads(footer[META_MEMBERS.encode()])
     except Exception:  # noqa: BLE001 - a damaged footer is write_group's to judge
         return None
+    return entries if isinstance(entries, dict) else None
+
+
+def _renamed(
+    published: dict[str, Any] | None, chosen: list[tuple[Path, str]]
+) -> list[str]:
+    """Keys whose published ``origin_file`` is not the name of the chosen ZIP.
+
+    The footer names the raw file each member came from, and the lake audit
+    looks the raw files up by name and digest. When the same ZIP is chosen under
+    another name (the month moved from the old raw layout to the new one) the
+    digests still match, so ``write_group`` would find the month current and
+    leave the old names in the footer.
+    """
+    return sorted(
+        key
+        for path, key in chosen
+        if isinstance((entry := (published or {}).get(key)), dict)
+        and entry.get("origin_file") != path.name
+    )
+
+
+def _scan(
+    input_dir: Path,
+    allowed: set[str],
+    errors: list[str] | None,
+    *,
+    unplaced: list[Planned] | None = None,
+) -> dict[tuple[str, int, str], list[Path]]:
+    """The raw files under ``input_dir`` by ``(dataset, ano, mes)``.
+
+    Looks for ``.zip`` archives (``.csv``/``.txt`` for unpacked fixtures or
+    debugging). A file of a dataset in ``allowed`` whose competence cannot be
+    inferred goes to ``errors`` (when given) and, as a plan with no reason, to
+    ``unplaced`` (when given).
+    """
+    candidates = sorted(
+        p
+        for p in input_dir.rglob("*")
+        if p.is_file() and p.suffix.lower() in {".zip", ".csv", ".txt"}
+    )
+    groups: dict[tuple[str, int, str], list[Path]] = defaultdict(list)
+    for path in candidates:
+        group = infer_group(path)
+        if not group or group not in allowed:
+            continue
+        partitions = infer_partitions(path)
+        if not partitions:
+            if errors is not None:
+                errors.append(
+                    f"{path.name}: não foi possível inferir competência (ano/mês)"
+                )
+            if unplaced is not None:
+                unplaced.append(Planned(path, dataset=group))
+            continue
+        groups[(group, partitions["ano"], partitions["mes"])].append(path)
+    return groups
 
 
 class LakeConverter:
@@ -392,6 +479,36 @@ class LakeConverter:
     def datasets(self) -> list[str]:
         """Dataset ids this converter writes to the lake."""
         return sorted(LAYOUTS)
+
+    def inventory(self, input_dir: Path) -> list[Planned]:
+        """What each raw ZIP under ``input_dir`` is for (a ``core.lake.Planned``).
+
+        Follows the same choice ``convert`` makes (:func:`select_members`): per
+        dataset, month and part, the winner feeds the dataset and is expected to
+        have a Parquet; every other copy is not converted: ``gemeo`` when it is
+        the same ZIP (the same harvest under the other raw layout, or a copy) and
+        ``superado`` when it is an older harvest. A ZIP whose competence cannot
+        be inferred is listed without a reason (a coverage gap, as ``convert``
+        reports an error for it); files that belong to no dataset are not listed.
+        """
+        input_dir = Path(input_dir)
+        if not input_dir.is_dir():
+            return []
+        plan: list[Planned] = []
+        groups = _scan(input_dir, set(LAYOUTS), None, unplaced=plan)
+        for (group, _ano, _mes), paths in sorted(groups.items()):
+            for found in _by_member(group, paths).values():
+                winner, *losers = found
+                plan.append(Planned(winner, dataset=group))
+                plan.extend(
+                    Planned(
+                        loser,
+                        dataset=group,
+                        skip_reason=_loser_reason(winner, loser),
+                    )
+                    for loser in losers
+                )
+        return plan
 
     def convert(
         self,
@@ -433,25 +550,7 @@ class LakeConverter:
                 result.errors.append(f"dataset desconhecido: {u}")
             return result
 
-        # Scan for .zip archives (or .csv/.txt for unpacked fixtures/debug)
-        candidates = sorted(
-            p
-            for p in input_dir.rglob("*")
-            if p.is_file() and p.suffix.lower() in {".zip", ".csv", ".txt"}
-        )
-
-        groups: dict[tuple[str, int, str], list[Path]] = defaultdict(list)
-        for path in candidates:
-            group = infer_group(path)
-            if not group or group not in allowed:
-                continue
-            partitions = infer_partitions(path)
-            if not partitions:
-                result.errors.append(
-                    f"{path.name}: não foi possível inferir competência (ano/mês)"
-                )
-                continue
-            groups[(group, partitions["ano"], partitions["mes"])].append(path)
+        groups = _scan(input_dir, allowed, result.errors)
 
         writers: dict[str, LakeWriter] = {}
         for (group, ano, mes), paths in sorted(groups.items()):
@@ -507,8 +606,8 @@ class LakeConverter:
             }
             # Um ZIP que sumiu da visão não pode levar suas linhas junto: o mês só
             # é reescrito com todos os membros que o arquivo publicado já tem.
-            published = _published_members(writer, group_key, partitions)
-            missing = sorted((published or set()) - {m.key for m in members})
+            footer = _published_footer(writer, group_key, partitions)
+            missing = sorted(set(footer or {}) - {m.key for m in members})
             if missing:
                 result.errors.append(
                     f"{group_key}: mês incompleto: faltam {', '.join(missing)} "
@@ -516,6 +615,17 @@ class LakeConverter:
                     "apague o Parquet do mês e reconverta"
                 )
                 return
+            renamed = _renamed(footer, chosen)
+            if renamed:
+                # Mesmo ZIP, outro nome (o mês passou do layout antigo do bruto para
+                # o novo): o sha256 confere, mas o rodapé ainda cita o nome antigo e a
+                # auditoria procura o bruto por nome e digest. Reescreve o mês uma vez.
+                logger.info(
+                    "%s: origem renomeada (%s); o mês será reescrito",
+                    group_key,
+                    ", ".join(renamed),
+                )
+                writer = LakeWriter(writer.dataset_dir, writer.descriptor, force=True)
             current = writer.is_current_group(
                 group_key, members, prune=False, **options
             )

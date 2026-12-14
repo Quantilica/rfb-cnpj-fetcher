@@ -494,7 +494,7 @@ def test_mesmo_zip_nos_dois_layouts_do_bruto_entra_uma_vez(
     assert not converter.convert(raw, lake).errors
 
 
-def test_carimbo_mais_recente_vence_e_empate_fica_com_o_layout_atual(
+def test_carimbo_mais_recente_vence_e_empate_fica_com_o_layout_novo(
     raw: Path, tmp_path: Path
 ) -> None:
     outro = raw / "empresas" / "empresas_0_2026-10@20261020.zip"
@@ -510,7 +510,12 @@ def test_carimbo_mais_recente_vence_e_empate_fica_com_o_layout_atual(
     converter.convert(raw, tmp_path / "lake2")
     df = scan_dataset(tmp_path / "lake2" / SOURCE_ID / "empresas").collect()
     nomes = df.filter(df["mes"] == "09")["razao_social"].to_list()
-    assert "OUTRO LAYOUT" not in nomes  # o layout atual (Empresas0@20261012) fica
+    # Empate de carimbo (Empresas0@20260912 e empresas_0_2026-09@20260912): o layout
+    # novo fica e o antigo é o gêmeo.
+    assert "OUTRO LAYOUT" in nomes
+    arquivo = tmp_path / "lake2" / SOURCE_ID / "empresas/ano=2026/mes=09"
+    membros = _members(arquivo / "empresas_202609.parquet")
+    assert membros["Empresas0"]["origin_file"] == "empresas_0_2026-09@20260912.zip"
 
 
 def test_correcao_de_parte_e_outro_membro_nao_substitui_o_original(
