@@ -7,6 +7,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-15
+
 ### Corrigido
 - Pisos das dependências do extra `analysis`: `polars>=1.34.0` (com versões anteriores a leitura não recusa capital social inválido) e `duckdb>=1.4.2` (primeira com roda para o Python 3.14). A suíte passa na resolução mínima nos Pythons 3.12 e 3.14.
 
