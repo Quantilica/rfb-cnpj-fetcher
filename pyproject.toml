@@ -25,16 +25,14 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    # PENDENTE (release): conferir piso de quantilica-core (SCHEMA_VERSION, renomeacoes)
-    "quantilica-core>=0.19.0",
+    "quantilica-core>=0.38.0",
 ]
 
 [project.optional-dependencies]
 analysis = [
     "duckdb>=1.4.2",
     "polars>=1.34.0",
-    # PENDENTE (release): conferir piso de quantilica-analytics (lake_tipos, GroupMember.contract)
-    "quantilica-analytics>=0.16.0",
+    "quantilica-analytics>=0.24.0",
 ]
 
 [project.urls]
@@ -65,7 +63,7 @@ dev = [
     "quantilica-cli>=0.17.0",
     "typer>=0.15.0",
     "rich>=13.0.0",
-    "quantilica-core[docs]>=0.19.0",
+    "quantilica-core[docs]>=0.38.0",
 ]
 
 [tool.uv]
