@@ -7,6 +7,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-22
+
 ### Alterado
 - **BREAKING (lake):** o conversor passa a gravar Parquet tipado (`schema_version = 2`, `contract_version = 2`) guiado pelos contratos empacotados em `src/rfb_cnpj_fetcher/contratos/*.columns.toml`. Datas `AAAAMMDD` viram `date32[day]` (sentinelas `"0"` e `"00000000"` viram nulo), `valor_capital_social` vira `decimal128(20, 2)` (unidade `R$`, separador decimal `,`), `opcao_simples` e `opcao_mei` viram `bool` (`S`/`N`), e códigos permanecem `string` com zeros à esquerda preservados. Colunas renomeadas em `empresas`, `estabelecimentos` e `socios` seguem os contratos (ex.: `capital_social` → `valor_capital_social`, `situacao_cadastral` → `codigo_situacao_cadastral`, `uf` → `sigla_uf`, `municipio` → `codigo_municipio_rfb`, `faixa_etaria` → `codigo_faixa_etaria`).
 
