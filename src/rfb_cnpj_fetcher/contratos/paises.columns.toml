@@ -1,0 +1,19 @@
+# Contrato de colunas do dataset rfb-cnpj/paises.
+
+[dataset]
+id = "paises"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "codigo"
+nome_na_fonte = ["codigo"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código do país na tabela da Receita Federal, com zeros à esquerda preservados."
+
+[[coluna]]
+nome = "descricao"
+nome_na_fonte = ["descricao"]
+tipo = "string"
+descricao = "Nome do país na tabela de domínio da Receita Federal."

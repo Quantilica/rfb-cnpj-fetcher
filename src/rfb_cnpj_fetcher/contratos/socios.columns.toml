@@ -1,0 +1,78 @@
+# Contrato de colunas do dataset rfb-cnpj/socios.
+
+[dataset]
+id = "socios"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "cnpj_basico"
+nome_na_fonte = ["cnpj_basico"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Número base de inscrição no CNPJ da empresa (oito primeiras posições)."
+
+[[coluna]]
+nome = "codigo_identificador_socio"
+nome_na_fonte = ["identificador_socio"]
+tipo = "string"
+descricao = "Código do identificador do sócio (1 pessoa jurídica, 2 pessoa física, 3 estrangeiro)."
+
+[[coluna]]
+nome = "nome_socio"
+nome_na_fonte = ["nome_socio"]
+tipo = "string"
+descricao = "Nome do sócio pessoa física ou razão social da pessoa jurídica ou estrangeiro."
+
+[[coluna]]
+nome = "cnpj_cpf_socio"
+nome_na_fonte = ["cnpj_cpf_socio"]
+tipo = "string"
+descricao = "CPF descaracterizado ou CNPJ do sócio exatamente como publicado pela fonte."
+
+[[coluna]]
+nome = "codigo_qualificacao_socio"
+nome_na_fonte = ["qualificacao_socio"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código da qualificação do sócio (2 dígitos; tabela qualificacoes)."
+
+[[coluna]]
+nome = "data_entrada_sociedade"
+nome_na_fonte = ["data_entrada_sociedade"]
+tipo = "date"
+formato = "ymd"
+sentinelas = ["0", "00000000"]
+descricao = "Data de entrada do sócio na sociedade."
+
+[[coluna]]
+nome = "codigo_pais"
+nome_na_fonte = ["pais"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código do país do sócio estrangeiro (3 dígitos; tabela paises)."
+
+[[coluna]]
+nome = "cpf_representante_legal"
+nome_na_fonte = ["representante_legal"]
+tipo = "string"
+descricao = "CPF descaracterizado do representante legal exatamente como publicado pela fonte."
+
+[[coluna]]
+nome = "nome_representante_legal"
+nome_na_fonte = ["nome_representante_legal"]
+tipo = "string"
+descricao = "Nome do representante legal."
+
+[[coluna]]
+nome = "codigo_qualificacao_representante_legal"
+nome_na_fonte = ["qualificacao_representante_legal"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código da qualificação do representante legal (2 dígitos; tabela qualificacoes)."
+
+[[coluna]]
+nome = "codigo_faixa_etaria"
+nome_na_fonte = ["faixa_etaria"]
+tipo = "string"
+descricao = "Código da faixa etária do sócio (0 não se aplica, 1 a 9 faixas etárias)."

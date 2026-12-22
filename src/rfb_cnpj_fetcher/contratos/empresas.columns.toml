@@ -1,0 +1,53 @@
+# Contrato de colunas do dataset rfb-cnpj/empresas.
+
+[dataset]
+id = "empresas"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "cnpj_basico"
+nome_na_fonte = ["cnpj_basico"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Número base de inscrição no CNPJ (oito primeiras posições), preservado como texto."
+
+[[coluna]]
+nome = "razao_social"
+nome_na_fonte = ["razao_social"]
+tipo = "string"
+descricao = "Razão social ou nome empresarial da pessoa jurídica."
+
+[[coluna]]
+nome = "codigo_natureza_juridica"
+nome_na_fonte = ["natureza_juridica"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código da natureza jurídica (4 dígitos; tabela naturezas)."
+
+[[coluna]]
+nome = "codigo_qualificacao_responsavel"
+nome_na_fonte = ["qualificacao_responsavel"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código da qualificação da pessoa física responsável pela empresa (2 dígitos; tabela qualificacoes)."
+
+[[coluna]]
+nome = "valor_capital_social"
+nome_na_fonte = ["capital_social"]
+tipo = "decimal(20,2)"
+separador_decimal = ","
+unidade = "R$"
+descricao = "Capital social declarado da empresa em reais."
+
+[[coluna]]
+nome = "codigo_porte_empresa"
+nome_na_fonte = ["porte_empresa"]
+tipo = "string"
+descricao = "Código do porte da empresa (00 não informado, 01 microempresa, 03 pequeno porte, 05 demais)."
+
+[[coluna]]
+nome = "ente_federativo_responsavel"
+nome_na_fonte = ["ente_federativo_responsavel"]
+tipo = "string"
+descricao = "Ente federativo responsável, preenchido para órgãos e entidades do grupo de natureza jurídica 1XXX."

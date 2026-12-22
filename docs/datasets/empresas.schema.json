@@ -1,7 +1,7 @@
 {
   "fonte": "rfb-cnpj",
   "dataset": "empresas",
-  "gerado_em": "2026-11-10T14:17:17+00:00",
+  "gerado_em": "2026-12-22T14:11:28+00:00",
   "particoes": [
     "ano",
     "mes"
@@ -20,25 +20,25 @@
       ]
     },
     {
-      "nome": "natureza_juridica",
+      "nome": "codigo_natureza_juridica",
       "tipos": [
         "string"
       ]
     },
     {
-      "nome": "qualificacao_responsavel",
+      "nome": "codigo_qualificacao_responsavel",
       "tipos": [
         "string"
       ]
     },
     {
-      "nome": "capital_social",
+      "nome": "valor_capital_social",
       "tipos": [
-        "string"
+        "decimal128(20, 2)"
       ]
     },
     {
-      "nome": "porte_empresa",
+      "nome": "codigo_porte_empresa",
       "tipos": [
         "string"
       ]

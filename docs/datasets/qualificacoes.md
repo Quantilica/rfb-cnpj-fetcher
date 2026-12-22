@@ -61,22 +61,19 @@ Tabela de domínio que a Receita publica a cada competência para traduzir o có
 
 - 68 códigos de 2 dígitos em todas as amostras (`05` Administrador, `10` Diretor, `22` Sócio, `49` Sócio-Administrador).
 - Cobertura no bruto e na fonte: 42 competências, 2023-05 a 2026-10 (conferido em 2026-11-10). Amostras convertidas: 2023-05, 2025-06, 2026-07 e 2026-10; em todas, `codigo` é único e `descricao` não é nula.
-- Os códigos são os de `qualificacao_responsavel` de `empresas` e de `qualificacao_socio` e `qualificacao_representante_legal` de `socios`.
+- Os códigos são os de `codigo_qualificacao_responsavel` de `empresas` e de `codigo_qualificacao_socio` e `codigo_qualificacao_representante_legal` de `socios`.
 
 ## Variáveis
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `codigo` | `CÓDIGO` | texto | Código de qualificação de pessoa física ou sócio | texto com zeros à esquerda | todo |
-| `descricao` | `DESCRIÇÃO` | texto | Nome de qualificação de pessoa física ou sócio | — | todo |
-| `ano` | — (partição) | inteiro | Ano da competência (pasta `AAAA-MM`) | — | todo |
-| `mes` | — (partição) | texto | Mês da competência (pasta `AAAA-MM`) | `01` a `12` | todo |
+| `codigo` | `codigo` | texto | Código de qualificação de pessoa física ou sócio, com zeros à esquerda preservados. | — | — |
+| `descricao` | `descricao` | texto | Descrição oficial da qualificação de pessoa física ou sócio. | — | — |
 
 ## No lake
 
 - Dataset `rfb-cnpj/qualificacoes`, particionado por `ano` (inteiro) e `mes` (texto de 2 dígitos, `05`); um Parquet por mês (`qualificacoes_AAAAMM.parquet`), do arquivo único do bruto (`Qualificacoes`); a coluna `_origem` traz o nome desse arquivo.
-- O conversor lê o arquivo com o DuckDB em latin-1, `;` como separador, aspas duplas como delimitador e escape, sem cabeçalho (nomes do layout oficial), **tudo como texto**. Campo vazio vira nulo. Os zeros à esquerda dos códigos são mantidos.
-- Datas ficam como texto `AAAAMMDD`; o valor "sem data" (`0` ou `00000000`) **não** vira nulo no lake.
+- O conversor lê o arquivo com o DuckDB em latin-1, `;` como separador, aspas duplas como delimitador e escape, sem cabeçalho (nomes do layout oficial), aplicando o contrato de colunas empacotado (`contratos/qualificacoes.columns.toml`, `schema_version = 2`). Campo vazio vira nulo e os zeros à esquerda dos códigos são mantidos.
 - O conversor lê o arquivo de texto do ZIP qualquer que seja o nome dele: o ZIP real da Receita traz o arquivo sem extensão `.csv`/`.txt` (`F.K03200$Z.D61010.QUALSCSV`).
 
 ## Cuidados de uso

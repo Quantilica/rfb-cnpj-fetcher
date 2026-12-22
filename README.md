@@ -119,6 +119,10 @@ A descoberta olha a competência (`AAAA-MM`) mais recente da fonte e a confere c
 A competência vai no nome do arquivo, não numa pasta. Cada arquivo `.zip` é acompanhado de um manifesto JSON com checksum SHA-256,
 URL de origem, produtor e timestamp de download.
 
+## Contratos de colunas e lake tipado
+
+O conversor para o lake (`quantilica rfb-cnpj convert`, extra `analysis`) aplica os contratos de colunas empacotados em `src/rfb_cnpj_fetcher/contratos/*.columns.toml` (`schema_version = 2`, `contract_version = 2`). Valores monetários (`valor_capital_social` em `empresas`) são gravados como `decimal128(20, 2)`, datas (`AAAAMMDD`, sentinelas `"0"` e `"00000000"` viram nulo) como `date32[day]`, indicadores fechados (`opcao_simples`, `opcao_mei`) como `bool` e códigos/identificadores como `string` com zeros à esquerda preservados. O pacote também registra o entry point `quantilica.renomeacoes` para mapear o layout antigo do bruto (`<AAAA-MM>/<dataset>/<Arquivo>@<carimbo>.zip`) para o atual (`<dataset>/<slug>_<AAAA-MM>@<carimbo>.zip`).
+
 ## Documentação dos dados
 
 O que cada dataset contém, de onde vem, como chega ao lake e os cuidados de uso: [docs/README.md](docs/README.md).

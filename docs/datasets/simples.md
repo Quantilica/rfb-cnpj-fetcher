@@ -62,33 +62,31 @@ A situação de cada empresa no Simples Nacional e no regime do Microempreendedo
 - Uma linha por empresa (`cnpj_basico`) por competência. O `cnpj_basico` é único nas amostras convertidas (150.000 por competência).
 - Cobertura na fonte e no bruto: 42 competências, 2023-05 a 2026-10. Os dados convertidos são **amostras**: as primeiras 150.000 linhas de `Simples` de quatro competências.
 - `opcao_simples` nas amostras: `S` ou `N` (nunca nulo). Em 2026-10, 58.662 de 150.000 são `S`; `opcao_mei` `S` em 3.281.
-- As datas ausentes vêm como `00000000` (e continuam como texto no lake): 56.496 de 150.000 `data_exclusao_simples` em 2026-10, 143.133 de `data_opcao_mei`.
+- As datas ausentes (`0` e `00000000`) são convertidas para nulo ao gravar `date32[day]`; `opcao_simples` e `opcao_mei` são `bool` (`S` verdadeiro, `N` falso).
 
 ## Variáveis
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `cnpj_basico` | `CNPJ BÁSICO` | texto | Número base de inscrição no CNPJ (oito primeiros dígitos) | 8 dígitos | todo |
-| `opcao_simples` | `OPÇÃO PELO SIMPLES` | texto | Indicador da existência da opção pelo Simples | `S` sim; `N` não; em branco = outros | todo |
-| `data_opcao_simples` | `DATA DE OPÇÃO PELO SIMPLES` | texto | Data de opção pelo Simples | texto `AAAAMMDD`; `00000000` = sem data | todo |
-| `data_exclusao_simples` | `DATA DE EXCLUSÃO DO SIMPLES` | texto | Data de exclusão do Simples | texto `AAAAMMDD`; `00000000` = sem data | todo |
-| `opcao_mei` | `OPÇÃO PELO MEI` | texto | Indicador da existência da opção pelo MEI | `S` sim; `N` não; em branco = outros | todo |
-| `data_opcao_mei` | `DATA DE OPÇÃO PELO MEI` | texto | Data de opção pelo MEI | texto `AAAAMMDD`; `00000000` = sem data | todo |
-| `data_exclusao_mei` | `DATA DE EXCLUSÃO DO MEI` | texto | Data de exclusão do MEI | texto `AAAAMMDD`; `00000000` = sem data | todo |
-| `ano` | — (partição) | inteiro | Ano da competência (pasta `AAAA-MM`) | — | todo |
-| `mes` | — (partição) | texto | Mês da competência (pasta `AAAA-MM`) | `01` a `12` | todo |
+| `cnpj_basico` | `cnpj_basico` | texto | Número base de inscrição no CNPJ (oito primeiras posições), preservado como texto. | — | — |
+| `opcao_simples` | `opcao_simples` | lógico | Indicador de opção pelo Simples Nacional (S verdadeiro, N falso). | — | — |
+| `data_opcao_simples` | `data_opcao_simples` | data | Data de opção pelo Simples Nacional. | — | — |
+| `data_exclusao_simples` | `data_exclusao_simples` | data | Data de exclusão do Simples Nacional. | — | — |
+| `opcao_mei` | `opcao_mei` | lógico | Indicador de opção pelo MEI (S verdadeiro, N falso). | — | — |
+| `data_opcao_mei` | `data_opcao_mei` | data | Data de opção pelo MEI. | — | — |
+| `data_exclusao_mei` | `data_exclusao_mei` | data | Data de exclusão do MEI. | — | — |
 
 ## No lake
 
 - Dataset `rfb-cnpj/simples`, particionado por `ano` (inteiro) e `mes` (texto de 2 dígitos, `05`); um Parquet por mês (`simples_AAAAMM.parquet`), do arquivo único do bruto (`Simples`); a coluna `_origem` traz o nome desse arquivo.
-- O conversor lê o arquivo com o DuckDB em latin-1, `;` como separador, aspas duplas como delimitador e escape, sem cabeçalho (nomes do layout oficial), **tudo como texto**. Campo vazio vira nulo. Os zeros à esquerda dos códigos são mantidos.
-- Datas ficam como texto `AAAAMMDD`; o valor "sem data" (`0` ou `00000000`) **não** vira nulo no lake.
+- O conversor lê o arquivo com o DuckDB em latin-1, `;` como separador, aspas duplas como delimitador e escape, sem cabeçalho (nomes do layout oficial), aplicando o contrato de colunas empacotado (`contratos/simples.columns.toml`, `schema_version = 2`). Campo vazio vira nulo e os zeros à esquerda dos códigos são mantidos.
+- Datas (`data_opcao_simples`, `data_exclusao_simples`, `data_opcao_mei`, `data_exclusao_mei`) são gravadas como `date32[day]`, com `"0"` e `"00000000"` convertidos para nulo; `opcao_simples` e `opcao_mei` são gravados como `bool`.
 - O conversor lê o arquivo de texto do ZIP qualquer que seja o nome dele: o ZIP real da Receita traz o arquivo sem extensão `.csv`/`.txt` (`F.K03200$W.SIMPLES.CSV.D61010`).
 
 ## Cuidados de uso
 
 - **Conversão do ZIP real conferida.** O arquivo `Simples` de 2026-10, como a Receita o publica, foi convertido sem erro: 50.806.102 registros no bruto e 50.806.102 linhas no Parquet. Os testes do fetcher cobrem o nome de arquivo sem extensão.
-- **`00000000` não é nulo.** As datas ausentes ficam como o texto `00000000`; converter com `strptime` sem tratar o valor falha. Use `NULLIF(data, '00000000')`.
+- **Sentinelas de data.** As sentinelas `"0"` e `"00000000"` são convertidas para nulo ao gravar `date32[day]`.
 - **Sem dados do Simples = ausência de linha, não `N`.** A tabela só traz as empresas que a Receita listou; cruze com `empresas` por `cnpj_basico` com `LEFT JOIN`.
 - **Exclusão não é fim do regime atual.** Uma empresa pode ter opção, exclusão e nova opção; o arquivo traz o retrato das datas na competência.
 - **Cada competência é um retrato completo.** Não some empresas entre competências.

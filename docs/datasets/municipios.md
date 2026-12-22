@@ -62,23 +62,20 @@ Tabela de domínio que a Receita publica a cada competência para traduzir o có
 
 - 5.571 códigos em 2023-05 e 5.572 a partir de 2025-06; códigos de 4 dígitos, de `0001` a `9997`.
 - Cobertura no bruto e na fonte: 42 competências, 2023-05 a 2026-10 (conferido em 2026-11-10). Amostras convertidas: 2023-05, 2025-06, 2026-07 e 2026-10; em todas, `codigo` é único e `descricao` não é nula.
-- Os códigos de 4 dígitos são os da Receita, usados em `municipio` de `estabelecimentos`. **Não são códigos do IBGE** (`0001` é GUAJARA-MIRIM, de 4 dígitos), então é preciso uma tabela de correspondência para cruzar com outras fontes.
+- Os códigos de 4 dígitos são os da Receita, usados em `codigo_municipio_rfb` de `estabelecimentos`. **Não são códigos do IBGE** (`0001` é GUAJARA-MIRIM, de 4 dígitos), então é preciso uma tabela de correspondência para cruzar com outras fontes.
 - Os nomes vêm em maiúsculas e sem acento.
 
 ## Variáveis
 
 | Coluna no lake | Na fonte | Tipo | Descrição | Unidade / códigos | Período |
 |---|---|---|---|---|---|
-| `codigo` | `CÓDIGO` | texto | Código de município | texto com zeros à esquerda | todo |
-| `descricao` | `DESCRIÇÃO` | texto | Nome de município | — | todo |
-| `ano` | — (partição) | inteiro | Ano da competência (pasta `AAAA-MM`) | — | todo |
-| `mes` | — (partição) | texto | Mês da competência (pasta `AAAA-MM`) | `01` a `12` | todo |
+| `codigo` | `codigo` | texto | Código de município da Receita Federal (4 dígitos, diferente do IBGE), com zeros à esquerda. | — | — |
+| `descricao` | `descricao` | texto | Nome do município na tabela de domínio da Receita Federal. | — | — |
 
 ## No lake
 
 - Dataset `rfb-cnpj/municipios`, particionado por `ano` (inteiro) e `mes` (texto de 2 dígitos, `05`); um Parquet por mês (`municipios_AAAAMM.parquet`), do arquivo único do bruto (`Municipios`); a coluna `_origem` traz o nome desse arquivo.
-- O conversor lê o arquivo com o DuckDB em latin-1, `;` como separador, aspas duplas como delimitador e escape, sem cabeçalho (nomes do layout oficial), **tudo como texto**. Campo vazio vira nulo. Os zeros à esquerda dos códigos são mantidos.
-- Datas ficam como texto `AAAAMMDD`; o valor "sem data" (`0` ou `00000000`) **não** vira nulo no lake.
+- O conversor lê o arquivo com o DuckDB em latin-1, `;` como separador, aspas duplas como delimitador e escape, sem cabeçalho (nomes do layout oficial), aplicando o contrato de colunas empacotado (`contratos/municipios.columns.toml`, `schema_version = 2`). Campo vazio vira nulo e os zeros à esquerda dos códigos são mantidos.
 - O conversor lê o arquivo de texto do ZIP qualquer que seja o nome dele: o ZIP real da Receita traz o arquivo sem extensão `.csv`/`.txt` (`F.K03200$Z.D61010.MUNICCSV`).
 
 ## Cuidados de uso

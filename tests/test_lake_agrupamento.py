@@ -21,8 +21,7 @@ from quantilica.analytics.lake import (  # noqa: E402
 )
 
 import rfb_cnpj_fetcher.lake as lake_mod  # noqa: E402
-from rfb_cnpj_fetcher.lake import SOURCE_ID, converter  # noqa: E402
-from rfb_cnpj_fetcher.reader import LAYOUTS  # noqa: E402
+from rfb_cnpj_fetcher.lake import SOURCE_ID, contrato, converter  # noqa: E402
 
 from .lake_fixtures import (  # noqa: E402
     build_raw,
@@ -92,12 +91,15 @@ def test_membros_do_grupo_no_rodape_e_origem_nas_linhas(
     assert sorted(membros) == ["Estabelecimentos0", "Estabelecimentos1"]
     assert {m["rows"] for m in membros.values()} == {4, 7}
     assert all(
-        m["origin_sha256"] and m["contract_version"] == 1 for m in membros.values()
+        m["origin_sha256"] and m["contract_version"] == 2 for m in membros.values()
     )
-    assert all(m["converter_version"] == "1" for m in membros.values())
-    # Sem coluna de parte: só as colunas do layout e _origem.
+    assert all(m["converter_version"] == "2" for m in membros.values())
+    # Sem coluna de parte: só as colunas do contrato e _origem.
     colunas = pq.ParquetFile(arquivo).schema_arrow.names
-    assert colunas == [*LAYOUTS["estabelecimentos"], "_origem"]
+    assert colunas == [
+        *[f.name for f in contrato("estabelecimentos").fields],
+        "_origem",
+    ]
     df = scan_dataset(lake / SOURCE_ID / "estabelecimentos").collect()
     assert df.group_by("_origem").len().sort("_origem").rows() == [
         ("Estabelecimentos0", 4),
@@ -113,10 +115,10 @@ def test_segunda_execucao_pula_tudo_sem_reescrever_nem_extrair(
     assert converter.convert(raw, lake).converted == 13
     antes = {p: (p.stat().st_mtime_ns, p.stat().st_ino) for p in _parquets(lake)}
 
-    def nao_extrair(self, path, names):
+    def nao_extrair(self, path, names, contract, cast_nulls_out, cast_report_out):
         raise AssertionError(f"extraiu {path.name} sem precisar")
 
-    monkeypatch.setattr(lake_mod._Extractions, "source", nao_extrair)
+    monkeypatch.setattr(lake_mod._Extractions, "source_typed", nao_extrair)
     res = converter.convert(raw, lake)
 
     assert not res.errors
@@ -138,13 +140,13 @@ def test_zip_novo_ou_alterado_reescreve_so_o_mes_e_converte_so_o_membro(
     zip1 = raw / "2026-10/empresas/Empresas1@20261012.zip"
     _rewrite_zip(zip1, ['"00009999";"NOVA";"1";"2";"3";"4";"5"'])
     extraidos: list[str] = []
-    original = lake_mod._Extractions.source
+    original = lake_mod._Extractions.source_typed
 
-    def espiar(self, path, names):
+    def espiar(self, path, names, contract, cast_nulls_out, cast_report_out):
         extraidos.append(path.name)
-        return original(self, path, names)
+        return original(self, path, names, contract, cast_nulls_out, cast_report_out)
 
-    monkeypatch.setattr(lake_mod._Extractions, "source", espiar)
+    monkeypatch.setattr(lake_mod._Extractions, "source_typed", espiar)
     res = converter.convert(raw, lake)
 
     assert not res.errors
@@ -311,14 +313,14 @@ def test_extracao_nao_deixa_arquivos_e_so_uma_vive_por_vez(
     raw: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     vivas: list[int] = []
-    original = lake_mod._Extractions.source
+    original = lake_mod._Extractions.source_typed
 
-    def contar(self, path, names):
-        saida = original(self, path, names)
+    def contar(self, path, names, contract, cast_nulls_out, cast_report_out):
+        saida = original(self, path, names, contract, cast_nulls_out, cast_report_out)
         vivas.append(len(list(self.base.glob("lake-work-*"))))
         return saida
 
-    monkeypatch.setattr(lake_mod._Extractions, "source", contar)
+    monkeypatch.setattr(lake_mod._Extractions, "source_typed", contar)
     scratch = tmp_path / "scratch"
     monkeypatch.setenv("QUANTILICA_LAKE_SCRATCH", str(scratch))
     lake = tmp_path / "lake"
@@ -388,7 +390,7 @@ def test_linha_irregular_nao_cria_colunas_alem_do_layout(
     assert not res.errors
     arquivo = lake / SOURCE_ID / "empresas/ano=2026/mes=08/empresas_202608.parquet"
     assert pq.ParquetFile(arquivo).schema_arrow.names == [
-        *LAYOUTS["empresas"],
+        *[f.name for f in contrato("empresas").fields],
         "_origem",
     ]
     df = (
@@ -401,7 +403,10 @@ def test_linha_irregular_nao_cria_colunas_alem_do_layout(
         None,
         "",
     )  # extras cortados
-    assert por_cnpj["00000012"]["porte_empresa"] in (None, "")  # curta, preenchida
+    assert por_cnpj["00000012"]["codigo_porte_empresa"] in (
+        None,
+        "",
+    )  # curta, preenchida
     assert por_cnpj["00000010"]["razao_social"] == "SEM ASPAS LTDA"
 
 
@@ -523,7 +528,39 @@ def test_correcao_de_parte_e_outro_membro_nao_substitui_o_original(
 ) -> None:
     raw = tmp_path / "raw" / "2026-10" / "estabelecimentos"
     raw.mkdir(parents=True)
-    linha = ['"00000001";"1";"2";' + ";".join(['"x"'] * 29)]
+    campos = [
+        "00000001",
+        "0001",
+        "01",
+        "1",
+        "FANTASIA",
+        "02",
+        "20240115",
+        "00",
+        "",
+        "",
+        "20200101",
+        "6201500",
+        "",
+        "RUA",
+        "X",
+        "1",
+        "",
+        "B",
+        "01000000",
+        "SP",
+        "7107",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "0",
+    ]
+    linha = [";".join(f'"{c}"' for c in campos)]
     _rewrite_zip(raw / "Estabelecimentos6@20261012.zip", linha)
     _rewrite_zip(raw / "Estabelecimentos6-RF0819000032530@20261012.zip", linha)
 
@@ -617,15 +654,15 @@ def test_pasta_de_extracao_tem_o_prefixo_e_o_dono_do_analytics(
     raw: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     vistas: list[dict] = []
-    original = lake_mod._Extractions.source
+    original = lake_mod._Extractions.source_typed
 
-    def espiar(self, path, names):
-        saida = original(self, path, names)
+    def espiar(self, path, names, contract, cast_nulls_out, cast_report_out):
+        saida = original(self, path, names, contract, cast_nulls_out, cast_report_out)
         pasta = _unico(self.base.glob("lake-work-*"))
         vistas.append(json.loads((pasta / "owner.json").read_text()))
         return saida
 
-    monkeypatch.setattr(lake_mod._Extractions, "source", espiar)
+    monkeypatch.setattr(lake_mod._Extractions, "source_typed", espiar)
     converter.convert(raw, tmp_path / "lake")
 
     import os

@@ -1,7 +1,7 @@
 {
   "fonte": "rfb-cnpj",
   "dataset": "socios",
-  "gerado_em": "2026-11-10T14:17:17+00:00",
+  "gerado_em": "2026-12-22T14:11:28+00:00",
   "particoes": [
     "ano",
     "mes"
@@ -14,7 +14,7 @@
       ]
     },
     {
-      "nome": "identificador_socio",
+      "nome": "codigo_identificador_socio",
       "tipos": [
         "string"
       ]
@@ -32,7 +32,7 @@
       ]
     },
     {
-      "nome": "qualificacao_socio",
+      "nome": "codigo_qualificacao_socio",
       "tipos": [
         "string"
       ]
@@ -40,17 +40,17 @@
     {
       "nome": "data_entrada_sociedade",
       "tipos": [
-        "string"
+        "date32[day]"
       ]
     },
     {
-      "nome": "pais",
+      "nome": "codigo_pais",
       "tipos": [
         "string"
       ]
     },
     {
-      "nome": "representante_legal",
+      "nome": "cpf_representante_legal",
       "tipos": [
         "string"
       ]
@@ -62,13 +62,13 @@
       ]
     },
     {
-      "nome": "qualificacao_representante_legal",
+      "nome": "codigo_qualificacao_representante_legal",
       "tipos": [
         "string"
       ]
     },
     {
-      "nome": "faixa_etaria",
+      "nome": "codigo_faixa_etaria",
       "tipos": [
         "string"
       ]

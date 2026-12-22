@@ -1,0 +1,19 @@
+# Contrato de colunas do dataset rfb-cnpj/qualificacoes.
+
+[dataset]
+id = "qualificacoes"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "codigo"
+nome_na_fonte = ["codigo"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código de qualificação de pessoa física ou sócio, com zeros à esquerda preservados."
+
+[[coluna]]
+nome = "descricao"
+nome_na_fonte = ["descricao"]
+tipo = "string"
+descricao = "Descrição oficial da qualificação de pessoa física ou sócio."

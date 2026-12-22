@@ -1,0 +1,19 @@
+# Contrato de colunas do dataset rfb-cnpj/naturezas.
+
+[dataset]
+id = "naturezas"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "codigo"
+nome_na_fonte = ["codigo"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código da natureza jurídica, com zeros à esquerda preservados."
+
+[[coluna]]
+nome = "descricao"
+nome_na_fonte = ["descricao"]
+tipo = "string"
+descricao = "Descrição oficial da natureza jurídica."

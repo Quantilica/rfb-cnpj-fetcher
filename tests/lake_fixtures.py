@@ -70,14 +70,45 @@ def _linha(*campos: str) -> str:
     return ";".join('"' + c.replace('"', '""') + '"' for c in campos)
 
 
+_DATAS = ("20240115", "00000000", "0", "")
+_SN = ("S", "N", "")
+_TIPADAS: dict[str, dict[str, str]] = {
+    "empresas": {"capital_social": "decimal"},
+    "estabelecimentos": {
+        "data_situacao_cadastral": "date",
+        "data_inicio_atividade": "date",
+        "data_situacao_especial": "date",
+    },
+    "socios": {"data_entrada_sociedade": "date"},
+    "simples": {
+        "opcao_simples": "sn",
+        "data_opcao_simples": "date",
+        "data_exclusao_simples": "date",
+        "opcao_mei": "sn",
+        "data_opcao_mei": "date",
+        "data_exclusao_mei": "date",
+    },
+}
+
+
 def _linhas(dataset: str, parte: int | None, mes: str, n: int) -> list[str]:
     colunas = LAYOUTS[dataset]
+    tipadas = _TIPADAS.get(dataset, {})
     saida = []
     for i in range(n):
         campos = []
         for j, nome in enumerate(colunas):
+            tipo = tipadas.get(nome)
             if j == 0:
                 campos.append(f"{(parte or 0) * 1000 + i:08d}")
+            elif tipo == "decimal":
+                campos.append(
+                    "" if i % 4 == 3 else f"{1000 + (parte or 0) * 10 + i},50"
+                )
+            elif tipo == "date":
+                campos.append(_DATAS[(i + j + (parte or 0)) % len(_DATAS)])
+            elif tipo == "sn":
+                campos.append(_SN[(i + j + (parte or 0)) % len(_SN)])
             elif (i + j) % 5 == 0:
                 campos.append(_ESPECIAIS[(i * 3 + j + (parte or 0)) % len(_ESPECIAIS)])
             else:

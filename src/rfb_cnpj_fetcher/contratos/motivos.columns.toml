@@ -1,0 +1,19 @@
+# Contrato de colunas do dataset rfb-cnpj/motivos.
+
+[dataset]
+id = "motivos"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "codigo"
+nome_na_fonte = ["codigo"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código do motivo de situação cadastral no CNPJ, com zeros à esquerda preservados."
+
+[[coluna]]
+nome = "descricao"
+nome_na_fonte = ["descricao"]
+tipo = "string"
+descricao = "Descrição oficial do motivo de situação cadastral."

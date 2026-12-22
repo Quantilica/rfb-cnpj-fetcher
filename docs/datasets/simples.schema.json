@@ -1,7 +1,7 @@
 {
   "fonte": "rfb-cnpj",
   "dataset": "simples",
-  "gerado_em": "2026-11-10T14:17:17+00:00",
+  "gerado_em": "2026-12-22T14:11:28+00:00",
   "particoes": [
     "ano",
     "mes"
@@ -16,37 +16,37 @@
     {
       "nome": "opcao_simples",
       "tipos": [
-        "string"
+        "bool"
       ]
     },
     {
       "nome": "data_opcao_simples",
       "tipos": [
-        "string"
+        "date32[day]"
       ]
     },
     {
       "nome": "data_exclusao_simples",
       "tipos": [
-        "string"
+        "date32[day]"
       ]
     },
     {
       "nome": "opcao_mei",
       "tipos": [
-        "string"
+        "bool"
       ]
     },
     {
       "nome": "data_opcao_mei",
       "tipos": [
-        "string"
+        "date32[day]"
       ]
     },
     {
       "nome": "data_exclusao_mei",
       "tipos": [
-        "string"
+        "date32[day]"
       ]
     }
   ],

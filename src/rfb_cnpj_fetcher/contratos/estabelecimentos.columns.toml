@@ -1,0 +1,197 @@
+# Contrato de colunas do dataset rfb-cnpj/estabelecimentos.
+
+[dataset]
+id = "estabelecimentos"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "cnpj_basico"
+nome_na_fonte = ["cnpj_basico"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Número base de inscrição no CNPJ (oito primeiras posições)."
+
+[[coluna]]
+nome = "cnpj_ordem"
+nome_na_fonte = ["cnpj_ordem"]
+tipo = "string"
+descricao = "Número de ordem do estabelecimento no CNPJ (quatro posições)."
+
+[[coluna]]
+nome = "cnpj_dv"
+nome_na_fonte = ["cnpj_dv"]
+tipo = "string"
+descricao = "Dígito verificador do CNPJ (duas posições)."
+
+[[coluna]]
+nome = "identificador_matriz_filial"
+nome_na_fonte = ["identificador_matriz_filial"]
+tipo = "string"
+descricao = "Código identificador de matriz ou filial (1 matriz, 2 filial)."
+
+[[coluna]]
+nome = "nome_fantasia"
+nome_na_fonte = ["nome_fantasia"]
+tipo = "string"
+descricao = "Nome fantasia do estabelecimento."
+
+[[coluna]]
+nome = "codigo_situacao_cadastral"
+nome_na_fonte = ["situacao_cadastral"]
+tipo = "string"
+descricao = "Código da situação cadastral (01 nula, 02 ativa, 03 suspensa, 04 inapta, 08 baixada)."
+
+[[coluna]]
+nome = "data_situacao_cadastral"
+nome_na_fonte = ["data_situacao_cadastral"]
+tipo = "date"
+formato = "ymd"
+sentinelas = ["0", "00000000"]
+descricao = "Data do evento da situação cadastral."
+
+[[coluna]]
+nome = "codigo_motivo_situacao_cadastral"
+nome_na_fonte = ["motivo_situacao_cadastral"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código do motivo da situação cadastral (2 dígitos; tabela motivos)."
+
+[[coluna]]
+nome = "nome_cidade_exterior"
+nome_na_fonte = ["nome_cidade_exterior"]
+tipo = "string"
+descricao = "Nome da cidade no exterior quando aplicável."
+
+[[coluna]]
+nome = "codigo_pais"
+nome_na_fonte = ["pais"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código do país na tabela da Receita Federal (3 dígitos; tabela paises)."
+
+[[coluna]]
+nome = "data_inicio_atividade"
+nome_na_fonte = ["data_inicio_atividade"]
+tipo = "date"
+formato = "ymd"
+sentinelas = ["0", "00000000"]
+descricao = "Data de início das atividades do estabelecimento."
+
+[[coluna]]
+nome = "codigo_cnae_principal"
+nome_na_fonte = ["cnae_fiscal_principal"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código da atividade econômica principal (7 dígitos; tabela cnaes)."
+
+[[coluna]]
+nome = "codigos_cnae_secundaria"
+nome_na_fonte = ["cnae_fiscal_secundaria"]
+tipo = "string"
+descricao = "Lista de códigos CNAE secundários separados por vírgula."
+
+[[coluna]]
+nome = "tipo_logradouro"
+nome_na_fonte = ["tipo_logradouro"]
+tipo = "string"
+descricao = "Tipo de logradouro do endereço do estabelecimento."
+
+[[coluna]]
+nome = "logradouro"
+nome_na_fonte = ["logradouro"]
+tipo = "string"
+descricao = "Nome do logradouro do endereço do estabelecimento."
+
+[[coluna]]
+nome = "numero_logradouro"
+nome_na_fonte = ["numero"]
+tipo = "string"
+descricao = "Número do imóvel no endereço do estabelecimento."
+
+[[coluna]]
+nome = "complemento"
+nome_na_fonte = ["complemento"]
+tipo = "string"
+descricao = "Complemento do endereço do estabelecimento."
+
+[[coluna]]
+nome = "bairro"
+nome_na_fonte = ["bairro"]
+tipo = "string"
+descricao = "Bairro do endereço do estabelecimento."
+
+[[coluna]]
+nome = "cep"
+nome_na_fonte = ["cep"]
+tipo = "string"
+descricao = "Código de Endereçamento Postal do estabelecimento, preservado como texto."
+
+[[coluna]]
+nome = "sigla_uf"
+nome_na_fonte = ["uf"]
+tipo = "string"
+descricao = "Sigla da unidade da federação do estabelecimento (EX para exterior)."
+
+[[coluna]]
+nome = "codigo_municipio_rfb"
+nome_na_fonte = ["municipio"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Código do município segundo a Receita Federal (4 dígitos, diferente do IBGE; tabela municipios)."
+
+[[coluna]]
+nome = "ddd_1"
+nome_na_fonte = ["ddd1"]
+tipo = "string"
+descricao = "Código DDD do primeiro telefone."
+
+[[coluna]]
+nome = "telefone_1"
+nome_na_fonte = ["telefone1"]
+tipo = "string"
+descricao = "Número do primeiro telefone."
+
+[[coluna]]
+nome = "ddd_2"
+nome_na_fonte = ["ddd2"]
+tipo = "string"
+descricao = "Código DDD do segundo telefone."
+
+[[coluna]]
+nome = "telefone_2"
+nome_na_fonte = ["telefone2"]
+tipo = "string"
+descricao = "Número do segundo telefone."
+
+[[coluna]]
+nome = "ddd_fax"
+nome_na_fonte = ["ddd_fax"]
+tipo = "string"
+descricao = "Código DDD do fax."
+
+[[coluna]]
+nome = "fax"
+nome_na_fonte = ["fax"]
+tipo = "string"
+descricao = "Número do fax."
+
+[[coluna]]
+nome = "correio_eletronico"
+nome_na_fonte = ["correio_eletronico"]
+tipo = "string"
+descricao = "Endereço de correio eletrônico do contribuinte."
+
+[[coluna]]
+nome = "situacao_especial"
+nome_na_fonte = ["situacao_especial"]
+tipo = "string"
+descricao = "Descrição da situação especial da empresa."
+
+[[coluna]]
+nome = "data_situacao_especial"
+nome_na_fonte = ["data_situacao_especial"]
+tipo = "date"
+formato = "ymd"
+sentinelas = ["0", "00000000"]
+descricao = "Data em que a empresa entrou em situação especial."

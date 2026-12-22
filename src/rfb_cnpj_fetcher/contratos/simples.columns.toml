@@ -1,0 +1,61 @@
+# Contrato de colunas do dataset rfb-cnpj/simples.
+
+[dataset]
+id = "simples"
+contract_version = 2
+colunas_extras = "erro"
+
+[[coluna]]
+nome = "cnpj_basico"
+nome_na_fonte = ["cnpj_basico"]
+tipo = "string"
+chave_cruzamento = true
+descricao = "Número base de inscrição no CNPJ (oito primeiras posições), preservado como texto."
+
+[[coluna]]
+nome = "opcao_simples"
+nome_na_fonte = ["opcao_simples"]
+tipo = "bool"
+verdadeiro = ["S"]
+falso = ["N"]
+descricao = "Indicador de opção pelo Simples Nacional (S verdadeiro, N falso)."
+
+[[coluna]]
+nome = "data_opcao_simples"
+nome_na_fonte = ["data_opcao_simples"]
+tipo = "date"
+formato = "ymd"
+sentinelas = ["0", "00000000"]
+descricao = "Data de opção pelo Simples Nacional."
+
+[[coluna]]
+nome = "data_exclusao_simples"
+nome_na_fonte = ["data_exclusao_simples"]
+tipo = "date"
+formato = "ymd"
+sentinelas = ["0", "00000000"]
+descricao = "Data de exclusão do Simples Nacional."
+
+[[coluna]]
+nome = "opcao_mei"
+nome_na_fonte = ["opcao_mei"]
+tipo = "bool"
+verdadeiro = ["S"]
+falso = ["N"]
+descricao = "Indicador de opção pelo MEI (S verdadeiro, N falso)."
+
+[[coluna]]
+nome = "data_opcao_mei"
+nome_na_fonte = ["data_opcao_mei"]
+tipo = "date"
+formato = "ymd"
+sentinelas = ["0", "00000000"]
+descricao = "Data de opção pelo MEI."
+
+[[coluna]]
+nome = "data_exclusao_mei"
+nome_na_fonte = ["data_exclusao_mei"]
+tipo = "date"
+formato = "ymd"
+sentinelas = ["0", "00000000"]
+descricao = "Data de exclusão do MEI."

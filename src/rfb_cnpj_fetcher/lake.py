@@ -26,24 +26,29 @@ import zipfile
 import zlib
 from collections import defaultdict
 from dataclasses import dataclass, field
+from functools import cache
+from importlib import resources
 from pathlib import Path, PurePosixPath
 from typing import Any
 
 try:
     import duckdb
     import pyarrow.parquet as pq
+    from quantilica.analytics import lake_tipos
     from quantilica.analytics.lake import (
         META_MEMBERS,
         OWNER_FILE,
         WORK_PREFIX,
-        DuckSource,
         GroupMember,
         LakeError,
         LakeWriter,
     )
+    from quantilica.analytics.lake_parquet import parquet_options
+    from quantilica.analytics.schema import DataContract
     from quantilica.core.exceptions import StorageError
     from quantilica.core.files import sha256_file
     from quantilica.core.lake import (
+        SCHEMA_VERSION,
         DatasetDescriptor,
         Planned,
         file_key,
@@ -69,11 +74,35 @@ SOURCE_ID = "rfb-cnpj"
 PARTITION_KEYS = ["ano", "mes"]
 PARTITION_TYPES = partition_types_for(PARTITION_KEYS)
 
+CONTRACTS_PACKAGE = "rfb_cnpj_fetcher"
+CONTRACTS_DIR = "contratos"
+CONTRACT_SUFFIX = ".columns.toml"
+CODE_CLEANINGS = frozenset({"digitos", "alfanumerico"})
+
 # Versions recorded in each member's entry of the footer. The month is
-# reconverted when either changes: bump CONTRACT_VERSION when LAYOUTS change
-# (names, order) and CONVERTER_VERSION when the way the CSV is read changes.
-CONTRACT_VERSION = 1
-CONVERTER_VERSION = "1"
+# reconverted when either changes: bump CONVERTER_VERSION when the way the CSV
+# is read changes. The contract version comes from ``contratos/<ds>.columns.toml``.
+CONVERTER_VERSION = "2"
+
+
+@cache
+def contrato(dataset_id: str) -> DataContract:
+    """Contrato de colunas empacotado de ``dataset_id`` (em cache)."""
+    resource = (
+        resources.files(CONTRACTS_PACKAGE)
+        / CONTRACTS_DIR
+        / f"{dataset_id}{CONTRACT_SUFFIX}"
+    )
+    if not resource.is_file():
+        raise FileNotFoundError(
+            f"sem contrato de colunas empacotado para {dataset_id!r}"
+        )
+    return DataContract.from_toml(resource.read_text(encoding="utf-8"))
+
+
+def _ident(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
 
 LAKE_SCRATCH_ENV = "QUANTILICA_LAKE_SCRATCH"
 _TEXT_SUFFIXES = {".csv", ".txt"}
@@ -249,13 +278,21 @@ class _Extractions:
         self._current = folder
         return folder
 
-    def source(self, path: Path, names: tuple[str, ...]) -> DuckSource:
+    def source_typed(
+        self,
+        path: Path,
+        names: tuple[str, ...],
+        contract: DataContract,
+        cast_nulls_out: dict[str, int],
+        cast_report_out: dict[str, Any],
+    ) -> Path:
+        """Stage one raw ZIP as a typed Parquet in streaming DuckDB."""
         self._drop()
+        folder = self._folder()
         suffix = path.suffix.lower()
         if suffix in _TEXT_SUFFIXES:
             files = [path]
         elif suffix == ".zip":
-            folder = self._folder()
             with zipfile.ZipFile(path) as archive:
                 chosen = _data_members([m.filename for m in archive.infolist()])
                 if not chosen:
@@ -265,10 +302,123 @@ class _Extractions:
             raise LakeError(f"{path.name}: formato não suportado")
         encoding = "latin-1"
         if any(map(_has_c1_bytes, files)):
-            folder = self._current or self._folder()
             files = _to_utf8(files, folder / "utf8")
             encoding = "utf-8"
-        return DuckSource(read_csv_sql(files, names, encoding))
+
+        try:
+            match = lake_tipos.match_columns(
+                contract, list(names), partition_keys=set(PARTITION_KEYS)
+            )
+        except lake_tipos.TiposError as exc:
+            raise LakeError(f"{path.name}: {exc}") from exc
+
+        duck_tmp = folder / "ducktmp"
+        duck_tmp.mkdir(parents=True, exist_ok=True)
+        raw_pq = folder / "clean.parquet"
+        typed_pq = folder / "typed.parquet"
+        conn = duckdb.connect()
+        try:
+            conn.execute(f"SET temp_directory={_lit(str(duck_tmp))}")
+            conn.execute("SET memory_limit='2GB'")
+            conn.execute("SET threads=2")
+            conn.execute("SET preserve_insertion_order=false")
+
+            csv_sql = read_csv_sql(files, names, encoding)
+            clean_exprs = [
+                f"{lake_tipos.sql_clean(f, _ident(src))} AS {_ident(f'c{i}')}"
+                for i, (src, f) in enumerate(match.pairs)
+                if src is not None
+            ]
+            alias_of = {
+                src: f"c{i}"
+                for i, (src, _f) in enumerate(match.pairs)
+                if src is not None
+            }
+            conn.execute(
+                f"COPY (SELECT {', '.join(clean_exprs)} FROM ({csv_sql})) "
+                f"TO {_lit(str(raw_pq))} (FORMAT PARQUET, COMPRESSION ZSTD)"
+            )
+            # Libera o CSV extraído antes de gerar o Parquet tipado.
+            shutil.rmtree(folder / "raw", ignore_errors=True)
+            shutil.rmtree(folder / "utf8", ignore_errors=True)
+
+            typed_fields = [
+                (f.name, f, alias_of[src])
+                for src, f in match.pairs
+                if src is not None
+                and (f.tipo != "string" or f.limpeza in CODE_CLEANINGS)
+            ]
+            stats: dict[str, tuple[int, int]] = {}
+            if typed_fields:
+                probes: list[str] = []
+                for idx, (_out_name, f, alias) in enumerate(typed_fields):
+                    a = _ident(alias)
+                    p = lake_tipos.sql_parse(f, a)
+                    probes.append(f"COUNT(*) FILTER (WHERE {a} IS NOT NULL) AS t{idx}")
+                    probes.append(
+                        f"COUNT(*) FILTER (WHERE {a} IS NOT NULL "
+                        f"AND ({p}) IS NULL) AS f{idx}"
+                    )
+                row = conn.execute(
+                    f"SELECT {', '.join(probes)} FROM read_parquet({_lit(str(raw_pq))})"
+                ).fetchone()
+                assert row is not None
+                for idx, (out_name, _f, _alias) in enumerate(typed_fields):
+                    stats[out_name] = (int(row[2 * idx + 1]), int(row[2 * idx]))
+
+            def _examples(col_name: str) -> list[str]:
+                for out_name, f, alias in typed_fields:
+                    if out_name == col_name:
+                        a = _ident(alias)
+                        p = lake_tipos.sql_parse(f, a)
+                        ex_rows = conn.execute(
+                            f"SELECT DISTINCT {a} "
+                            f"FROM read_parquet({_lit(str(raw_pq))}) "
+                            f"WHERE {a} IS NOT NULL AND ({p}) IS NULL LIMIT 5"
+                        ).fetchall()
+                        return [str(r[0]) for r in ex_rows]
+                return []
+
+            try:
+                cast_nulls = (
+                    lake_tipos.check_failures(contract, stats, _examples)
+                    if stats
+                    else {}
+                )
+            except lake_tipos.TiposError as exc:
+                raise LakeError(f"{path.name}: {exc}") from exc
+
+            report = (
+                {
+                    k: v
+                    for k, v in lake_tipos.cast_report(contract, stats).items()
+                    if k in cast_nulls
+                }
+                if stats
+                else {}
+            )
+            out_exprs = [
+                f"{lake_tipos.sql_parse(f, _ident(alias_of[src]))} AS {_ident(f.name)}"
+                for src, f in match.pairs
+                if src is not None
+            ]
+            conn.execute(
+                f"COPY (SELECT {', '.join(out_exprs)} "
+                f"FROM read_parquet({_lit(str(raw_pq))})) "
+                f"TO {_lit(str(typed_pq))} ({parquet_options().duckdb()})"
+            )
+        finally:
+            conn.close()
+            raw_pq.unlink(missing_ok=True)
+            shutil.rmtree(duck_tmp, ignore_errors=True)
+            shutil.rmtree(folder / "raw", ignore_errors=True)
+            shutil.rmtree(folder / "utf8", ignore_errors=True)
+
+        cast_nulls_out.clear()
+        cast_nulls_out.update(cast_nulls)
+        cast_report_out.clear()
+        cast_report_out.update(report)
+        return typed_pq
 
     def _drop(self) -> None:
         if self._current is not None:
@@ -563,6 +713,9 @@ class LakeConverter:
                         alias=group,
                         partition_keys=PARTITION_KEYS,
                         partition_types=PARTITION_TYPES,
+                        contract_id=group,
+                        contract_version=contrato(group).version,
+                        schema_version=SCHEMA_VERSION,
                     ),
                     force=force,
                 )
@@ -583,25 +736,34 @@ class LakeConverter:
         group_key = f"{group}_{ano}{mes}"
         partitions = {"ano": ano, "mes": mes}
         names = LAYOUTS[group]
+        tipado = contrato(group)
         scratch = os.environ.get(LAKE_SCRATCH_ENV)
         extractions = _Extractions(
             Path(scratch) if scratch else writer.dataset_dir / ".tmp"
         )
 
         def member(path: Path, key: str) -> GroupMember:
-            # The function runs only for a ZIP that has to be written.
+            # ``write_group`` chama ``member.data()`` antes de ler ``cast_nulls`` e
+            # ``cast_report``, então os dicionários mutáveis chegam preenchidos.
+            cast_nulls_buf: dict[str, int] = {}
+            cast_report_buf: dict[str, Any] = {}
             return GroupMember(
                 path,
-                lambda: extractions.source(path, names),
+                lambda p=path, cn=cast_nulls_buf, cr=cast_report_buf: (
+                    extractions.source_typed(p, names, tipado, cn, cr)
+                ),
                 key=key,
                 sha256=known_sha256(path) or sha256_file(path),
+                contract=tipado,
+                cast_nulls=cast_nulls_buf,
+                cast_report=cast_report_buf,
             )
 
         try:
             members = [member(path, key) for path, key in chosen]
             options = {
                 "partitions": partitions,
-                "contract_version": CONTRACT_VERSION,
+                "contract_version": tipado.version,
                 "converter_version": CONVERTER_VERSION,
             }
             # Um ZIP que sumiu da visão não pode levar suas linhas junto: o mês só
@@ -641,8 +803,14 @@ class LakeConverter:
             )
         except _MONTH_ERRORS as exc:
             message = str(exc).strip()
-            first_line = message.splitlines()[0] if message else repr(exc)
-            result.errors.append(f"{group_key}: {first_line}")
+            text = (
+                " | ".join(
+                    line.strip() for line in message.splitlines() if line.strip()
+                )
+                if message
+                else repr(exc)
+            )
+            result.errors.append(f"{group_key}: {text}")
             return
         finally:
             extractions.close()
