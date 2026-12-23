@@ -10,7 +10,7 @@ import time
 from typing import Any, TypedDict
 from xml.etree import ElementTree as ET
 
-from quantilica.core.http import HttpClient
+from quantilica.core.http import HttpClient, resolve_verify_from_env
 from quantilica.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -131,7 +131,51 @@ class FileEntry(TypedDict):
     competencia: str  # YYYY-MM
 
 
-_client = HttpClient(timeout=60.0)
+# Prazo das requisições quando QUANTILICA_HTTP_TIMEOUT não define outro.
+_DEFAULT_TIMEOUT = 60.0
+
+
+def _default_http_client() -> HttpClient:
+    """Cliente padrão do host (``QUANTILICA_HTTP_*``, SSL, CA), com plano B do core."""
+    try:
+        from quantilica.cli.sdk import default_client
+    except ImportError:  # CLI autônoma, sem o host instalado
+        client = HttpClient(verify=resolve_verify_from_env(), emulate_browser=True)
+    else:
+        client = default_client()
+    if "QUANTILICA_HTTP_TIMEOUT" not in os.environ:
+        client.timeout = _DEFAULT_TIMEOUT
+    return client
+
+
+class _LazyClient:
+    """Cliente HTTP do módulo, criado na primeira requisição (não na importação).
+
+    Expõe só o que o módulo usa (``get`` e ``request``); ``reset`` descarta o
+    cliente criado para que a próxima requisição releia o ambiente.
+    """
+
+    def __init__(self) -> None:
+        self._client: HttpClient | None = None
+
+    def resolve(self) -> HttpClient:
+        if self._client is None:
+            self._client = _default_http_client()
+        return self._client
+
+    def get(self, *args: Any, **kwargs: Any) -> Any:
+        return self.resolve().get(*args, **kwargs)
+
+    def request(self, *args: Any, **kwargs: Any) -> Any:
+        return self.resolve().request(*args, **kwargs)
+
+    def reset(self) -> None:
+        if self._client is not None:
+            self._client.close()
+        self._client = None
+
+
+_client = _LazyClient()
 _cached_token: str | None = None
 
 
