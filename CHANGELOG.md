@@ -5,7 +5,7 @@ Todas as mudanças notáveis deste projeto serão documentadas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
-## [Unreleased]
+## [0.11.1] - 2026-12-23
 
 ### Corrigido
 - O cliente HTTP do catálogo deixa de ser criado na importação do módulo: nasce na primeira requisição e passa pela configuração comum (`QUANTILICA_HTTP_ATTEMPTS`, `QUANTILICA_HTTP_RETRY_DELAY`, `QUANTILICA_HTTP_TIMEOUT`, `QUANTILICA_SSL_VERIFY` e `QUANTILICA_CA_BUNDLE`), com navegação emulada. Sem `QUANTILICA_HTTP_TIMEOUT`, o prazo continua 60 s; sem o host instalado, cai num cliente do core com a mesma verificação TLS.
