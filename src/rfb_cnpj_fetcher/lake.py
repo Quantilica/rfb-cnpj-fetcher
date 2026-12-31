@@ -25,9 +25,6 @@ import tempfile
 import zipfile
 import zlib
 from collections import defaultdict
-from dataclasses import dataclass, field
-from functools import cache
-from importlib import resources
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -39,10 +36,12 @@ try:
         META_MEMBERS,
         OWNER_FILE,
         WORK_PREFIX,
+        ConvertResult,
         GroupMember,
         LakeError,
         LakeWriter,
     )
+    from quantilica.analytics.lake_comum import load_packaged_contract
     from quantilica.analytics.lake_parquet import parquet_options
     from quantilica.analytics.schema import DataContract
     from quantilica.core.exceptions import StorageError
@@ -85,19 +84,11 @@ CODE_CLEANINGS = frozenset({"digitos", "alfanumerico"})
 CONVERTER_VERSION = "2"
 
 
-@cache
 def contrato(dataset_id: str) -> DataContract:
     """Contrato de colunas empacotado de ``dataset_id`` (em cache)."""
-    resource = (
-        resources.files(CONTRACTS_PACKAGE)
-        / CONTRACTS_DIR
-        / f"{dataset_id}{CONTRACT_SUFFIX}"
+    return load_packaged_contract(
+        CONTRACTS_PACKAGE, dataset_id, directory=CONTRACTS_DIR, suffix=CONTRACT_SUFFIX
     )
-    if not resource.is_file():
-        raise FileNotFoundError(
-            f"sem contrato de colunas empacotado para {dataset_id!r}"
-        )
-    return DataContract.from_toml(resource.read_text(encoding="utf-8"))
 
 
 def _ident(name: str) -> str:
@@ -129,15 +120,6 @@ _C1_BYTES = re.compile(rb"[\x80-\x9f]")
 _COMPETENCIA = re.compile(r"^\d{4}-\d{2}$")
 _COMPETENCIA_IN_FILENAME = re.compile(r"_(?P<ano>\d{4})-(?P<mes>\d{2})(?:@|$)")
 _STAMP = re.compile(r"@(?P<ano>\d{4})(?P<mes>\d{2})\d{2}")
-
-
-@dataclass
-class ConvertResult:
-    """Counts of a conversion run; ``errors`` holds one message per failure."""
-
-    converted: int = 0
-    skipped: int = 0
-    errors: list[str] = field(default_factory=list)
 
 
 def infer_group(path: Path) -> str | None:

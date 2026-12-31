@@ -25,14 +25,16 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "quantilica-core>=0.38.0",
+    # 0.40.0: quantilica.core.standalone, lazy_convert e testing.
+    "quantilica-core>=0.40.0",
 ]
 
 [project.optional-dependencies]
 analysis = [
     "duckdb>=1.4.2",
     "polars>=1.34.0",
-    "quantilica-analytics>=0.24.0",
+    # 0.25.0: quantilica.analytics.lake_comum (load_packaged_contract).
+    "quantilica-analytics>=0.25.0",
 ]
 
 [project.urls]
@@ -63,7 +65,7 @@ dev = [
     "quantilica-cli>=0.17.0",
     "typer>=0.15.0",
     "rich>=13.0.0",
-    "quantilica-core[docs]>=0.38.0",
+    "quantilica-core[docs]>=0.40.0",
 ]
 
 [tool.uv]
